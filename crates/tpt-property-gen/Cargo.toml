@@ -1,0 +1,20 @@
+[package]
+name = "tpt-property-gen"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+description = "Domain-specific proptest generators: valid UTF-8, bounded integers, valid JSON."
+readme = "README.md"
+keywords = ["testing", "proptest", "property-testing", "generators"]
+categories = ["development-tools::testing"]
+
+[lints]
+workspace = true
+
+[dependencies]
+proptest = "1"
+
+[dev-dependencies]

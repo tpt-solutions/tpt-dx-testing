@@ -1,0 +1,23 @@
+[package]
+name = "tpt-ci-env-helpers"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+description = "Detect CI providers, shard test suites, and emit JUnit XML output."
+readme = "README.md"
+keywords = ["testing", "ci", "junit", "sharding"]
+categories = ["development-tools::testing", "development-tools::build-utils"]
+
+[features]
+default = []
+junit = []
+
+[lints]
+workspace = true
+
+[dependencies]
+
+[dev-dependencies]

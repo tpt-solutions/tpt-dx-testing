@@ -1,0 +1,21 @@
+[package]
+name = "tpt-testcontainers-ext"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+description = "Pre-configured, health-checked testcontainers modules for modern databases (SurrealDB, Qdrant, etc.)."
+readme = "README.md"
+keywords = ["testing", "testcontainers", "docker", "database"]
+categories = ["development-tools::testing"]
+
+[lints]
+workspace = true
+
+[dependencies]
+testcontainers = "0.23"
+
+[dev-dependencies]
+tokio = { version = "1", features = ["rt-multi-thread", "macros"] }

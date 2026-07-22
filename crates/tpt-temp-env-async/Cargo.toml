@@ -1,0 +1,20 @@
+[package]
+name = "tpt-temp-env-async"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+description = "Safely mutate environment variables in parallel async tests without races."
+readme = "README.md"
+keywords = ["testing", "env", "async", "tokio", "nextest"]
+categories = ["development-tools::testing", "asynchronous"]
+
+[lints]
+workspace = true
+
+[dependencies]
+
+[dev-dependencies]
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync"] }

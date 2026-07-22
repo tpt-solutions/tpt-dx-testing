@@ -1,0 +1,26 @@
+[package]
+name = "tpt-snapshot-derive"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+description = "Derive human-readable, diffable snapshots for structs and enums, ignoring non-deterministic fields."
+readme = "README.md"
+keywords = ["testing", "snapshot", "derive", "diff"]
+categories = ["development-tools::testing"]
+
+[lib]
+proc-macro = true
+
+[lints]
+workspace = true
+
+[dependencies]
+syn = { version = "2", features = ["full"] }
+quote = "1"
+proc-macro2 = "1"
+
+[dev-dependencies]
+similar = "2"

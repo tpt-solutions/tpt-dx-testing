@@ -1,0 +1,20 @@
+[package]
+name = "tpt-assert-json-path"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+description = "Fluent JSONPath assertions for tests: assert_json!(data).path(\"$.user.id\").is_equal(1)."
+readme = "README.md"
+keywords = ["testing", "json", "jsonpath", "assertions"]
+categories = ["development-tools::testing"]
+
+[lints]
+workspace = true
+
+[dependencies]
+serde_json = "1"
+
+[dev-dependencies]

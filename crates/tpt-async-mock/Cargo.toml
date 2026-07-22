@@ -1,0 +1,26 @@
+[package]
+name = "tpt-async-mock"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+description = "Type-safe mocking for async fn in traits, with correct Send bounds and no manual BoxFuture wrappers."
+readme = "README.md"
+keywords = ["testing", "mocking", "async", "trait"]
+categories = ["development-tools::testing", "asynchronous"]
+
+[lib]
+proc-macro = true
+
+[lints]
+workspace = true
+
+[dependencies]
+syn = { version = "2", features = ["full"] }
+quote = "1"
+proc-macro2 = "1"
+
+[dev-dependencies]
+tokio = { version = "1", features = ["rt-multi-thread", "macros"] }

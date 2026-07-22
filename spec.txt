@@ -1,0 +1,27 @@
+Rank 2: tpt-dx-testing
+Why it’s #2: Rust’s compiler is great, but testing async code, mocking traits, and managing test fixtures are notorious daily pain points. Developers will eagerly adopt crates that make writing tests feel as easy as in Go or Python. This solves an immediate, universal blocker for Rust productivity.
+Design Document: tpt-dx-testing
+Target Audience: Every Rust developer writing tests, from beginners to senior library authors.
+Core Philosophy: Ergonomics over performance. Macros should hide boilerplate. Must integrate seamlessly with tokio and cargo-nextest.
+Crate Breakdown & AI Instructions:
+tpt-async-mock: Type-safe mocking for async fn in traits. AI Instruction: This is the hardest crate. Use advanced proc-macros to generate mock structs that correctly handle Send bounds and async lifetimes without requiring the user to write manual BoxFuture wrappers.
+tpt-snapshot-derive: Instant snapshot testing for complex structs/enums. AI Instruction: Generate human-readable, diffable text representations of structs, ignoring non-deterministic fields (like timestamps or UUIDs) via attributes.
+tpt-fixture-loader: Declarative loading of JSON/YAML/SQL test fixtures. AI Instruction: Build a macro that reads fixture files at compile time and generates typed Rust structs, injecting them into test databases or in-memory stores.
+tpt-testcontainers-ext: Pre-configured testcontainers for modern 2026 DBs (SurrealDB, Qdrant, etc.). AI Instruction: Wrap the testcontainers crate, providing ready-to-use, health-checked images with sensible default ports and credentials.
+tpt-ci-env-helpers: Detect CI, parallelize shards, format output. AI Instruction: Read standard CI environment variables (GitHub Actions, GitLab) and provide utilities to split test suites and output JUnit XML.
+tpt-property-gen: Advanced generators for property-based testing. AI Instruction: Build on top of proptest or quickcheck, providing domain-specific generators (e.g., valid UTF-8, bounded integers, valid JSON).
+tpt-temp-env-async: Safely mutate env vars in parallel async tests. AI Instruction: Use a global mutex or thread-local storage to ensure environment variable mutations don't cause race conditions in parallel test runners.
+tpt-assert-json-path: Fluent assertions for nested JSON. AI Instruction: Implement a builder pattern for assertions (e.g., assert_json!(data).path("$.user.id").is_equal(1)).
+tpt-bench-compare: Compare Criterion benchmarks between git branches. AI Instruction: Parse Criterion's estimates.json output and generate a markdown/HTML diff report showing performance regressions.
+tpt-test-log-macro: Auto-initialize tracing capture, dump only on failure. AI Instruction: Wrap the test function; capture logs in a buffer, and only print the buffer to stdout if the test returns an Err or panics.
+
+
+
+Architectural Constraints & Feature Flags:
+no_std Compatibility: For core logic crates (especially in AI, Wasm, Security, and Resilience), the default lib.rs must be #![no_std]. Use extern crate alloc; for heap allocations.
+Feature Gating: Use feature flags to gate heavier dependencies. The default features should be minimal.
+Use a std feature flag to enable standard library features (I/O, networking, threading).
+Use an async or tokio feature flag to pull in async runtimes.
+Use a serde feature flag to derive serialization traits.
+Conditional Compilation: Use #[cfg(feature = "std")] and #[cfg(not(feature = "std"))] cleanly. Do not use std types (like std::io::Error) in the core no_std logic; use core:: equivalents or define custom error enums.
+Exceptions: Do not apply no_std to crates that inherently require host I/O or depend on std-only ecosystems (specifically: tpt-testcontainers-ext, tpt-fixture-loader, tpt-polars-ext, and tpt-delta-lake-rs). Those should be strictly std.
