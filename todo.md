@@ -23,8 +23,8 @@ Legend: `[x]` done · `[ ]` not started.
 - [x] `cargo fmt --all -- --check` clean
 - [x] `cargo clippy --workspace --all-targets` clean (no warnings)
 - [x] `cargo publish --dry-run` verified working (spot-checked on `tpt-temp-env-async`)
-- [ ] Replace placeholder `repository = "https://github.com/<you>/tpt-dx-testing"` with the
-      real GitHub URL once the repo exists remotely
+- [x] Replace placeholder `repository` URL with the real GitHub URL
+      (`https://github.com/tpt-solutions/tpt-dx-testing`)
 - [ ] Decide: single root `CHANGELOG.md` vs per-crate `CHANGELOG.md` (defaulting to per-crate
       to match independent crates.io versioning — confirm or override)
 - [ ] Initial commit

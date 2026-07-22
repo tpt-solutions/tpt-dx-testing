@@ -17,7 +17,7 @@ members = [
 edition = "2021"
 rust-version = "1.75"
 license = "MIT OR Apache-2.0"
-repository = "https://github.com/<you>/tpt-dx-testing"
+repository = "https://github.com/tpt-solutions/tpt-dx-testing"
 authors = ["TPT Solutions"]
 
 [workspace.lints.rust]
