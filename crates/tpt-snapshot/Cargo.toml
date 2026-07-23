@@ -1,0 +1,20 @@
+[package]
+name = "tpt-snapshot"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+description = "Runtime support for snapshot testing: file I/O, diffing, and UPDATE_SNAPSHOTS=1 workflow."
+readme = "README.md"
+keywords = ["testing", "snapshot", "diff", "update"]
+categories = ["development-tools::testing"]
+
+[lints]
+workspace = true
+
+[dependencies]
+similar = { version = "2", features = ["text"] }
+
+[dev-dependencies]

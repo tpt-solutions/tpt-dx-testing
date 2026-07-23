@@ -19,6 +19,12 @@
 use serde::Deserialize;
 use std::collections::HashMap;
 
+/// Percentage threshold above which a change is considered a regression.
+pub const REGRESSION_THRESHOLD: f64 = 5.0;
+
+/// Percentage threshold below which a change is considered an improvement.
+pub const IMPROVEMENT_THRESHOLD: f64 = -5.0;
+
 /// Criterion's point estimate for a benchmark.
 #[derive(Debug, Clone, Deserialize)]
 pub struct Estimate {
@@ -125,7 +131,9 @@ pub struct ComparisonResult {
 }
 
 /// Parse a Criterion `estimates.json` file.
-pub fn parse_estimates(json: &str) -> Result<HashMap<String, BenchmarkEstimates>, serde_json::Error> {
+pub fn parse_estimates(
+    json: &str,
+) -> Result<HashMap<String, BenchmarkEstimates>, serde_json::Error> {
     serde_json::from_str(json)
 }
 
@@ -138,8 +146,16 @@ pub fn compare(
 
     for (name, head_est) in head {
         if let Some(base_est) = base.get(name) {
-            let base_mean = base_est.mean.as_ref().map(|e| e.point_estimate).unwrap_or(0.0);
-            let head_mean = head_est.mean.as_ref().map(|e| e.point_estimate).unwrap_or(0.0);
+            let base_mean = base_est
+                .mean
+                .as_ref()
+                .map(|e| e.point_estimate)
+                .unwrap_or(0.0);
+            let head_mean = head_est
+                .mean
+                .as_ref()
+                .map(|e| e.point_estimate)
+                .unwrap_or(0.0);
 
             let change_pct = if base_mean > 0.0 {
                 ((head_mean - base_mean) / base_mean) * 100.0
@@ -165,14 +181,8 @@ pub fn compare(
         }
     }
 
-    let regressions = diffs
-        .iter()
-        .filter(|d| d.change_pct > 5.0)
-        .count();
-    let improvements = diffs
-        .iter()
-        .filter(|d| d.change_pct < -5.0)
-        .count();
+    let regressions = diffs.iter().filter(|d| d.change_pct > REGRESSION_THRESHOLD).count();
+    let improvements = diffs.iter().filter(|d| d.change_pct < IMPROVEMENT_THRESHOLD).count();
     let unchanged = diffs.len() - regressions - improvements;
 
     ComparisonResult {
@@ -197,7 +207,7 @@ pub fn generate_markdown_report(result: &ComparisonResult) -> String {
         md.push_str("| Benchmark | Base (ns) | Head (ns) | Change |\n");
         md.push_str("|-----------|-----------|-----------|--------|\n");
         for diff in &result.diffs {
-            if diff.change_pct > 5.0 {
+            if diff.change_pct > REGRESSION_THRESHOLD {
                 md.push_str(&format!(
                     "| {} | {:.1} | {:.1} | +{:.1}% |\n",
                     diff.name, diff.base_mean, diff.head_mean, diff.change_pct
@@ -212,7 +222,7 @@ pub fn generate_markdown_report(result: &ComparisonResult) -> String {
         md.push_str("| Benchmark | Base (ns) | Head (ns) | Change |\n");
         md.push_str("|-----------|-----------|-----------|--------|\n");
         for diff in &result.diffs {
-            if diff.change_pct < -5.0 {
+            if diff.change_pct < IMPROVEMENT_THRESHOLD {
                 md.push_str(&format!(
                     "| {} | {:.1} | {:.1} | {:.1}% |\n",
                     diff.name, diff.base_mean, diff.head_mean, diff.change_pct
@@ -270,16 +280,22 @@ th { background: #f5f5f5; }
 
     for diff in &result.diffs {
         let sign = if diff.change_pct >= 0.0 { "+" } else { "" };
-        let css_class = if diff.change_pct > 5.0 {
+        let css_class = if diff.change_pct > REGRESSION_THRESHOLD {
             " class=\"regression\""
-        } else if diff.change_pct < -5.0 {
+        } else if diff.change_pct < IMPROVEMENT_THRESHOLD {
             " class=\"improvement\""
         } else {
             ""
         };
         html.push_str(&format!(
             "<tr{}><td>{}</td><td>{:.1}</td><td>{:.1}</td><td>{}{:.1}%</td><td>{}</td></tr>\n",
-            css_class, diff.name, diff.base_mean, diff.head_mean, sign, diff.change_pct, diff.classification.label()
+            css_class,
+            diff.name,
+            diff.base_mean,
+            diff.head_mean,
+            sign,
+            diff.change_pct,
+            diff.classification.label()
         ));
     }
 
@@ -343,10 +359,22 @@ mod tests {
 
     #[test]
     fn classification_boundaries() {
-        assert_eq!(ChangeClassification::from_change(0.5), ChangeClassification::Negligible);
-        assert_eq!(ChangeClassification::from_change(2.0), ChangeClassification::Slight);
-        assert_eq!(ChangeClassification::from_change(10.0), ChangeClassification::Moderate);
-        assert_eq!(ChangeClassification::from_change(25.0), ChangeClassification::Significant);
+        assert_eq!(
+            ChangeClassification::from_change(0.5),
+            ChangeClassification::Negligible
+        );
+        assert_eq!(
+            ChangeClassification::from_change(2.0),
+            ChangeClassification::Slight
+        );
+        assert_eq!(
+            ChangeClassification::from_change(10.0),
+            ChangeClassification::Moderate
+        );
+        assert_eq!(
+            ChangeClassification::from_change(25.0),
+            ChangeClassification::Significant
+        );
     }
 
     #[test]

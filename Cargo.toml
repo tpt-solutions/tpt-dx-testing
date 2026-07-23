@@ -6,6 +6,7 @@ members = [
     "crates/tpt-ci-env-helpers",
     "crates/tpt-test-log-macro",
     "crates/tpt-property-gen",
+    "crates/tpt-snapshot",
     "crates/tpt-snapshot-derive",
     "crates/tpt-bench-compare",
     "crates/tpt-fixture-loader",

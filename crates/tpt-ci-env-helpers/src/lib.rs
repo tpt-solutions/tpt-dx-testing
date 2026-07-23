@@ -140,8 +140,14 @@ pub fn shard_tests<'a>(tests: &[&'a str], total_shards: usize, shard_index: usiz
 }
 
 fn hash_index(index: &usize) -> usize {
-    // Simple deterministic distribution: use the index directly for even spread
-    *index
+    // FNV-1a hash for stable shard assignment regardless of test discovery order
+    let mut h: usize = 0xcbf29ce484222325; // FNV offset basis
+    let bytes = index.to_le_bytes();
+    for &b in &bytes {
+        h ^= b as usize;
+        h = h.wrapping_mul(0x100000001b3); // FNV prime
+    }
+    h
 }
 
 /// Result of a single test case for JUnit XML output.
@@ -223,10 +229,7 @@ pub fn generate_junit_xml(test_suite_name: &str, cases: &[TestCase]) -> String {
     );
 
     for case in cases {
-        let classname = case
-            .classname
-            .as_deref()
-            .unwrap_or(test_suite_name);
+        let classname = case.classname.as_deref().unwrap_or(test_suite_name);
         xml.push_str(&format!(
             r#"  <testcase name="{}" classname="{}" time="{:.3}""#,
             escape_xml(&case.name),
@@ -244,10 +247,7 @@ pub fn generate_junit_xml(test_suite_name: &str, cases: &[TestCase]) -> String {
             xml.push_str("\n  </testcase>\n");
         } else if let Some(ref msg) = case.skipped {
             xml.push_str(">\n");
-            xml.push_str(&format!(
-                r#"    <skipped message="{}" />"#,
-                escape_xml(msg)
-            ));
+            xml.push_str(&format!(r#"    <skipped message="{}" />"#, escape_xml(msg)));
             xml.push_str("\n  </testcase>\n");
         } else {
             xml.push_str(" />\n");
@@ -258,6 +258,7 @@ pub fn generate_junit_xml(test_suite_name: &str, cases: &[TestCase]) -> String {
     xml
 }
 
+#[cfg(feature = "junit")]
 fn escape_xml(s: &str) -> String {
     s.replace('&', "&amp;")
         .replace('<', "&lt;")
@@ -308,7 +309,9 @@ mod tests {
 
     #[test]
     fn shard_tests_balanced() {
-        let tests: Vec<&str> = (0..100).map(|i| &*Box::leak(format!("test_{i}").into_boxed_str())).collect();
+        let tests: Vec<&str> = (0..100)
+            .map(|i| &*Box::leak(format!("test_{i}").into_boxed_str()))
+            .collect();
         let shard_0 = shard_tests(&tests, 4, 0);
         let shard_1 = shard_tests(&tests, 4, 1);
         let shard_2 = shard_tests(&tests, 4, 2);
@@ -318,9 +321,22 @@ mod tests {
         assert_eq!(total, 100);
 
         // Each shard should be roughly equal (within 1)
-        let max = shard_0.len().max(shard_1.len()).max(shard_2.len()).max(shard_3.len());
-        let min = shard_0.len().min(shard_1.len()).min(shard_2.len()).min(shard_3.len());
-        assert!(max - min <= 1, "shard sizes too unbalanced: {} vs {}", max, min);
+        let max = shard_0
+            .len()
+            .max(shard_1.len())
+            .max(shard_2.len())
+            .max(shard_3.len());
+        let min = shard_0
+            .len()
+            .min(shard_1.len())
+            .min(shard_2.len())
+            .min(shard_3.len());
+        assert!(
+            max - min <= 1,
+            "shard sizes too unbalanced: {} vs {}",
+            max,
+            min
+        );
     }
 
     #[test]
@@ -383,10 +399,7 @@ mod tests {
     #[cfg(feature = "junit")]
     #[test]
     fn junit_xml_all_passed() {
-        let cases = vec![
-            TestCase::passed("a", 0.1),
-            TestCase::passed("b", 0.2),
-        ];
+        let cases = vec![TestCase::passed("a", 0.1), TestCase::passed("b", 0.2)];
         let xml = generate_junit_xml("all-pass", &cases);
 
         assert!(xml.contains("tests=\"2\""));

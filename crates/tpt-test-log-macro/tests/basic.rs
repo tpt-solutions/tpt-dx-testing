@@ -17,7 +17,7 @@ fn sync_test_with_multiple_logs() {
     tracing::debug!("debug message");
     tracing::info!("info message");
     tracing::warn!("warn message");
-    assert!(true);
+    assert_eq!(1 + 1, 2);
 }
 
 #[tpt_test]

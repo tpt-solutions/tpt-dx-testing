@@ -108,7 +108,22 @@ pub fn tpt_test(_attrs: TokenStream, item: TokenStream) -> TokenStream {
             #test_attr
             #fn_vis #fn_sig {
                 #subscriber_setup
-                #fn_block
+
+                let handle = ::tokio::task::spawn(async #fn_block);
+                let result = handle.await;
+
+                if result.is_err() {
+                    BUFFER.with(|buf| {
+                        let b = buf.borrow();
+                        if !b.is_empty() {
+                            eprintln!("--- captured logs for {} ---", stringify!(#fn_name));
+                            eprint!("{}", *b);
+                            eprintln!("--- end captured logs ---");
+                        }
+                    });
+                    BUFFER.with(|buf| buf.borrow_mut().clear());
+                }
+                result.expect(stringify!(#fn_name));
             }
         }
     } else {

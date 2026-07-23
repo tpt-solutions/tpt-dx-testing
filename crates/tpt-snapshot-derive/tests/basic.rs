@@ -1,3 +1,5 @@
+#![allow(dead_code)]
+
 use tpt_snapshot_derive::Snapshot;
 
 #[derive(Snapshot)]
@@ -34,6 +36,12 @@ struct Point(i32, i32);
 
 #[derive(Snapshot)]
 struct UnitStruct;
+
+#[derive(Snapshot)]
+struct Generic<T> {
+    id: u64,
+    value: T,
+}
 
 #[test]
 fn basic_struct_snapshot() {
@@ -101,4 +109,26 @@ fn unit_struct() {
     let u = UnitStruct;
     let snap = u.to_snapshot_string();
     assert_eq!(snap, "UnitStruct");
+}
+
+#[test]
+fn generic_struct() {
+    let item = Generic {
+        id: 1,
+        value: "hello".to_string(),
+    };
+    let snap = item.to_snapshot_string();
+    assert!(snap.contains("Generic {"));
+    assert!(snap.contains("id: 1"));
+    assert!(snap.contains("value: \"hello\""));
+}
+
+#[test]
+fn generic_struct_with_number() {
+    let item = Generic {
+        id: 2,
+        value: 42i32,
+    };
+    let snap = item.to_snapshot_string();
+    assert!(snap.contains("value: 42"));
 }

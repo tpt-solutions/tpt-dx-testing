@@ -2,7 +2,7 @@
 name = "tpt-property-gen"
 version = "0.1.0"
 edition.workspace = true
-rust-version.workspace = true
+rust-version = "1.85"
 license.workspace = true
 repository.workspace = true
 authors.workspace = true

@@ -47,6 +47,8 @@ pub fn derive_snapshot(input: TokenStream) -> TokenStream {
     let input = parse_macro_input!(input as DeriveInput);
     let name = &input.ident;
     let name_str = name.to_string();
+    let generics = &input.generics;
+    let (impl_generics, ty_generics, where_clause) = generics.split_for_impl();
 
     let impl_body = match &input.data {
         Data::Struct(data_struct) => match &data_struct.fields {
@@ -84,7 +86,7 @@ pub fn derive_snapshot(input: TokenStream) -> TokenStream {
             Fields::Unnamed(fields) => {
                 let field_count = fields.unnamed.len();
                 let indices: Vec<proc_macro2::Literal> = (0..field_count)
-                    .map(|i| proc_macro2::Literal::usize_unsuffixed(i))
+                    .map(proc_macro2::Literal::usize_unsuffixed)
                     .collect();
                 quote! {
                     let mut lines = vec![format!("{} (", #name_str)];
@@ -144,9 +146,8 @@ pub fn derive_snapshot(input: TokenStream) -> TokenStream {
                             let bindings: Vec<_> = (0..field_count)
                                 .map(|i| quote::format_ident!("v{}", i))
                                 .collect();
-                            let field_strs: Vec<_> = (0..field_count)
-                                .map(|i| i.to_string())
-                                .collect();
+                            let field_strs: Vec<_> =
+                                (0..field_count).map(|i| i.to_string()).collect();
 
                             quote! {
                                 Self::#variant_name(#(#bindings),*) => {
@@ -184,7 +185,7 @@ pub fn derive_snapshot(input: TokenStream) -> TokenStream {
     };
 
     let expanded = quote! {
-        impl #name {
+        impl #impl_generics #name #ty_generics #where_clause {
             /// Generate a human-readable text snapshot of this value.
             pub fn to_snapshot_string(&self) -> String {
                 #impl_body
@@ -231,7 +232,7 @@ fn has_named_skip(fields: &Fields, target: &syn::Ident) -> bool {
             .named
             .iter()
             .find(|f| f.ident.as_ref() == Some(target))
-            .map(|f| has_skip(f))
+            .map(has_skip)
             .unwrap_or(false),
         _ => false,
     }
@@ -243,7 +244,7 @@ fn has_named_redact(fields: &Fields, target: &syn::Ident) -> bool {
             .named
             .iter()
             .find(|f| f.ident.as_ref() == Some(target))
-            .map(|f| has_redact(f))
+            .map(has_redact)
             .unwrap_or(false),
         _ => false,
     }

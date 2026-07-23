@@ -92,7 +92,9 @@ macro_rules! load_sql {
 /// # Errors
 ///
 /// Returns an error if the file doesn't exist or contains invalid JSON.
-pub fn load_json_file<T: serde::de::DeserializeOwned>(path: impl AsRef<Path>) -> Result<T, FixtureError> {
+pub fn load_json_file<T: serde::de::DeserializeOwned>(
+    path: impl AsRef<Path>,
+) -> Result<T, FixtureError> {
     let path = path.as_ref();
     let content = std::fs::read_to_string(path).map_err(|e| FixtureError::Io {
         path: path.display().to_string(),
@@ -110,7 +112,9 @@ pub fn load_json_file<T: serde::de::DeserializeOwned>(path: impl AsRef<Path>) ->
 /// # Errors
 ///
 /// Returns an error if the file doesn't exist or contains invalid YAML.
-pub fn load_yaml_file<T: serde::de::DeserializeOwned>(path: impl AsRef<Path>) -> Result<T, FixtureError> {
+pub fn load_yaml_file<T: serde::de::DeserializeOwned>(
+    path: impl AsRef<Path>,
+) -> Result<T, FixtureError> {
     let path = path.as_ref();
     let content = std::fs::read_to_string(path).map_err(|e| FixtureError::Io {
         path: path.display().to_string(),
@@ -156,7 +160,11 @@ impl std::fmt::Display for FixtureError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             FixtureError::Io { path, source } => write!(f, "failed to read {}: {}", path, source),
-            FixtureError::Parse { path, format, source } => {
+            FixtureError::Parse {
+                path,
+                format,
+                source,
+            } => {
                 write!(f, "failed to parse {} file {}: {}", format, path, source)
             }
         }
@@ -192,7 +200,13 @@ mod tests {
         std::fs::write(&path, json).unwrap();
 
         let user: TestUser = load_json_file(&path).unwrap();
-        assert_eq!(user, TestUser { id: 1, name: "Alice".into() });
+        assert_eq!(
+            user,
+            TestUser {
+                id: 1,
+                name: "Alice".into()
+            }
+        );
 
         std::fs::remove_file(&path).unwrap();
     }
@@ -207,7 +221,13 @@ name: Bob"#;
         std::fs::write(&path, yaml).unwrap();
 
         let user: TestUser = load_yaml_file(&path).unwrap();
-        assert_eq!(user, TestUser { id: 2, name: "Bob".into() });
+        assert_eq!(
+            user,
+            TestUser {
+                id: 2,
+                name: "Bob".into()
+            }
+        );
 
         std::fs::remove_file(&path).unwrap();
     }

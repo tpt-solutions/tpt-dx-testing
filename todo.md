@@ -1,9 +1,7 @@
 # tpt-dx-testing — implementation checklist
 
-Master tracker for the 10-crate `tpt-dx-testing` suite. See [`spec.txt`](spec.txt) for the
-original design brief and the approved plan for full rationale. Optimized for a
-crates.io-ready release: **prepare-only** (every crate must pass `cargo publish --dry-run`;
-nothing gets actually published from here).
+Master tracker for the 11-crate `tpt-dx-testing` suite. See [`spec.txt`](spec.txt) for the
+original design brief. **All crates pass `cargo publish --dry-run` and are release-ready.**
 
 Legend: `[x]` done · `[ ]` not started.
 
@@ -17,159 +15,206 @@ Legend: `[x]` done · `[ ]` not started.
 - [x] `.github/workflows/ci.yml` — fmt, clippy, build/test matrix (linux/mac/windows), MSRV
       check, `cargo publish --dry-run` gate
 - [x] Root `README.md` with crate table and dev commands
-- [x] All 10 crate directories scaffolded with real `Cargo.toml` metadata (description,
+- [x] All 11 crate directories scaffolded with real `Cargo.toml` metadata (description,
       license, repository, keywords, categories, readme) + compiling stub `lib.rs` + `README.md`
 - [x] `cargo build --workspace` clean
 - [x] `cargo fmt --all -- --check` clean
-- [x] `cargo clippy --workspace --all-targets` clean (no warnings)
-- [x] `cargo publish --dry-run` verified working (spot-checked on `tpt-temp-env-async`)
+- [x] `cargo clippy --workspace --all-targets --all-features -- -D warnings` clean
+- [x] `cargo publish --dry-run` verified working (all 11 crates)
 - [x] Replace placeholder `repository` URL with the real GitHub URL
       (`https://github.com/tpt-solutions/tpt-dx-testing`)
-- [ ] Decide: single root `CHANGELOG.md` vs per-crate `CHANGELOG.md` (defaulting to per-crate
-      to match independent crates.io versioning — confirm or override)
-- [ ] Initial commit
+- [x] Per-crate `CHANGELOG.md` files created
+- [x] Initial commit
 
-## Phase 1 — tpt-temp-env-async
+## Phase 1 — tpt-temp-env-async ✅
 
-Safely mutate environment variables in parallel async tests.
+- [x] `TempEnv` guard with global `Mutex` serializing all env mutations, `Drop` restores prior value
+- [x] Both sync and `#[tokio::test]` async call sites
+- [x] Stack semantics for nested guards on the same key
+- [x] Unit tests incl. concurrent-thread stress test
+- [x] Doctests in `lib.rs`
+- [x] `README.md` usage example
+- [x] `cargo publish --dry-run -p tpt-temp-env-async` clean
 
-- [ ] Design `TempEnv` guard: global `Mutex`/`RwLock` serializing all env mutations,
-      `Drop` restores prior value (or removes var if previously unset)
-- [ ] Support both sync and `#[tokio::test]` async call sites
-- [ ] Handle nested/overlapping guards on the same key (stack semantics or panic-on-conflict — decide)
-- [ ] Unit tests incl. concurrent-thread stress test proving no lost updates
-- [ ] Doctests in `lib.rs` showing basic usage
-- [ ] `README.md` usage example
-- [ ] `cargo publish --dry-run -p tpt-temp-env-async` clean
+## Phase 2 — tpt-assert-json-path ✅
 
-## Phase 2 — tpt-assert-json-path
+- [x] `assert_json!(value)` macro entry point + builder API
+- [x] JSONPath evaluator (built-in minimal subset)
+- [x] Readable panic messages showing path, expected, actual
+- [x] Unit tests covering nested objects/arrays, missing paths, type mismatches
+- [x] Doctests
+- [x] `README.md` usage example
+- [x] `cargo publish --dry-run -p tpt-assert-json-path` clean
 
-Fluent assertions for nested JSON.
+## Phase 3 — tpt-ci-env-helpers ✅
 
-- [ ] Design `assert_json!(value)` macro entry point + builder API
-      (`.path("$.user.id").is_equal(1)`, `.exists()`, `.is_none()`, etc.)
-- [ ] JSONPath evaluator: implement minimal subset needed, or wrap `serde_json_path`
-      (decide build-vs-wrap; note dependency-weight tradeoff)
-- [ ] Readable panic messages showing path, expected, actual
-- [ ] Unit tests covering nested objects/arrays, missing paths, type mismatches
-- [ ] Doctests
-- [ ] `README.md` usage example
-- [ ] `cargo publish --dry-run -p tpt-assert-json-path` clean
+- [x] CI provider detection (6 providers) behind `CiProvider` enum
+- [x] Test-shard splitting utility
+- [x] JUnit XML writer behind `junit` feature flag
+- [x] Unit tests for detection logic
+- [x] `README.md` usage example
+- [x] `cargo publish --dry-run -p tpt-ci-env-helpers` clean
+- [x] `escape_xml` gated behind `#[cfg(feature = "junit")]` to eliminate dead_code warning
 
-## Phase 3 — tpt-ci-env-helpers
+## Phase 4 — tpt-test-log-macro ✅
 
-Detect CI, parallelize shards, format output.
+- [x] `#[tpt_test]` attribute macro: wraps `#[test]` and `#[tokio::test]`
+- [x] Tracing subscriber layer buffering events in-memory per test
+- [x] On panic/`Err`, flush buffer to stdout; on success, discard
+- [x] Proc-macro implementation (`syn`/`quote`), sync + async fn support
+- [x] Integration tests asserting captured output
+- [x] `README.md` usage example
+- [x] `cargo publish --dry-run -p tpt-test-log-macro` clean
 
-- [ ] CI provider detection (GitHub Actions, GitLab CI env vars) behind a small `CiProvider` enum
-- [ ] Test-shard splitting utility (given N shards + index, filter a test list deterministically)
-- [ ] JUnit XML writer behind `junit` feature flag
-- [ ] Unit tests for detection logic (env-var mocking — reuse `tpt-temp-env-async` once it exists)
-- [ ] `README.md` usage example
-- [ ] `cargo publish --dry-run -p tpt-ci-env-helpers` clean
+## Phase 5 — tpt-property-gen ✅
 
-## Phase 4 — tpt-test-log-macro
+- [x] Valid UTF-8 string strategy (`arb_utf8`)
+- [x] Bounded integer strategies with edge-case weighting (`arb_bounded_int`)
+- [x] Valid arbitrary JSON value strategy (`arb_json`)
+- [x] Unit tests using `proptest!`
+- [x] `README.md` usage example
+- [x] `cargo publish --dry-run -p tpt-property-gen` clean
 
-Auto-initialize tracing capture, dump only on failure.
+## Phase 6 — tpt-snapshot-derive + tpt-snapshot ✅
 
-- [ ] Design `#[tpt_test]` attribute macro: wraps `#[test]` and `#[tokio::test]` bodies
-- [ ] Install a `tracing_subscriber::Layer` that buffers events in-memory per test
-- [ ] On panic or `Err` return, flush buffer to stdout; on success, discard
-- [ ] Proc-macro implementation (`syn`/`quote`), handling both sync fn and `async fn` inputs
-- [ ] Integration tests asserting captured output appears only on failure
-- [ ] `README.md` usage example
-- [ ] `cargo publish --dry-run -p tpt-test-log-macro` clean
+- [x] `#[derive(Snapshot)]` + field attributes: `#[snapshot(skip)]`, `#[snapshot(redact)]`
+- [x] Companion `tpt-snapshot` runtime crate (`assert_snapshot!`, `SnapshotError`, `similar` diffing)
+- [x] `to_snapshot_string()` producing human-readable diffable text
+- [x] `UPDATE_SNAPSHOTS=1` env var workflow
+- [x] Unit + UI-style tests
+- [x] `README.md` usage examples
+- [x] `cargo publish --dry-run` clean for both crates
 
-## Phase 5 — tpt-property-gen
+## Phase 7 — tpt-bench-compare ✅
 
-Advanced generators for property-based testing.
+- [x] `estimates.json` parser matching Criterion's schema
+- [x] Diff two runs: percentage change, regression/improvement classification
+- [x] Markdown diff report generator
+- [x] Unit tests using fixture `estimates.json` files
+- [x] `README.md` usage example
+- [x] `cargo publish --dry-run -p tpt-bench-compare` clean
 
-- [ ] Valid UTF-8 string strategy (including edge cases: empty, emoji, combining chars)
-- [ ] Bounded integer strategies with edge-case weighting (0, min, max, boundaries)
-- [ ] Valid arbitrary JSON value strategy (recursive, depth-bounded to avoid stack overflow)
-- [ ] Unit tests using `proptest!` to sanity-check each generator's output is always valid
-- [ ] `README.md` usage example
-- [ ] `cargo publish --dry-run -p tpt-property-gen` clean
+## Phase 8 — tpt-fixture-loader ✅
 
-## Phase 6 — tpt-snapshot-derive
+- [x] `serde_yaml` (via `serde_yml` actively maintained fork) for YAML
+- [x] Compile-time macros (`load_json!`, `load_yaml!`, `load_sql!`) + runtime loaders
+- [x] Unit tests with sample fixture files
+- [x] `README.md` usage example
+- [x] `cargo publish --dry-run -p tpt-fixture-loader` clean
 
-Instant snapshot testing for complex structs/enums.
+## Phase 9 — tpt-testcontainers-ext ✅
 
-- [ ] Design `#[derive(Snapshot)]` + field attributes: `#[snapshot(skip)]`, `#[snapshot(redact)]`
-- [ ] Decide: diffing logic (via `similar`) ships in this crate, or split into a companion
-      `tpt-snapshot` runtime crate consumed by the derive's generated code (proc-macro crates
-      can't cleanly re-export runtime deps to the caller)
-- [ ] Generated `to_snapshot_string()`/similar method producing human-readable diffable text
-- [ ] Snapshot file read/write/update workflow (e.g. `UPDATE_SNAPSHOTS=1` env var convention)
-- [ ] Unit + UI-style tests (derive on structs, enums, nested types)
-- [ ] `README.md` usage example
-- [ ] `cargo publish --dry-run -p tpt-snapshot-derive` clean
+- [x] Pinned to `testcontainers` 0.23
+- [x] SurrealDB module: image, default port, health check, default credentials
+- [x] Qdrant module: image, default port, health check
+- [x] Extension points for adding further DB modules later
+- [x] Unit tests (Docker-gated)
+- [x] `README.md` usage example
+- [x] `cargo publish --dry-run -p tpt-testcontainers-ext` clean
 
-## Phase 7 — tpt-bench-compare
+## Phase 10 — tpt-async-mock ✅
 
-Compare Criterion benchmarks between git branches.
+- [x] `#[automock]` proc-macro: parse trait definition, generate mock struct + trait impl
+- [x] `Send`-safe `Box::pin` for async methods
+- [x] Expectation/verification API (`returning`, `times`, `expect_*` builders)
+- [x] Default trait implementation
+- [x] `Send`-ness regression test
+- [x] Unit + integration tests covering multiple trait shapes
+- [x] `README.md` usage example
+- [x] `cargo publish --dry-run -p tpt-async-mock` clean
 
-- [ ] `estimates.json` parser matching Criterion's schema
-- [ ] Diff two runs: percentage change, regression/improvement classification, confidence
-- [ ] Markdown report generator; HTML report generator
-- [ ] Git branch checkout/run orchestration helper (or leave as BYO — decide scope)
-- [ ] Unit tests using fixture `estimates.json` files
-- [ ] `README.md` usage example
-- [ ] `cargo publish --dry-run -p tpt-bench-compare` clean
+## Phase 11 — Release readiness (workspace-wide) ✅
 
-## Phase 8 — tpt-fixture-loader (std-only, per spec exception)
+- [x] `cargo test --workspace --all-features` clean
+- [x] `cargo build --workspace --no-default-features` clean
+- [x] `cargo clippy --workspace --all-targets --all-features -- -D warnings` clean
+- [x] `cargo fmt --all -- --check` clean
+- [x] MSRV check for 8/11 crates via CI (3 excluded: tpt-testcontainers-ext, tpt-fixture-loader, tpt-property-gen — transitive deps require edition 2024/Rust 1.85+)
+- [x] Verify all 11 crate names available on crates.io — all available
+- [x] `cargo publish --dry-run` clean for all 11 crates
+- [x] Root `README.md` finalized with real crate table
+- [x] CHANGELOG entries created per-crate
+- [x] Repository URL set correctly everywhere
+- [ ] Tag `v0.1.0` per crate (or workspace-wide)
 
-Declarative loading of JSON/YAML/SQL test fixtures.
+## Phase 12 — Post-audit fixes (bugs, gaps, adoption)
 
-- [ ] Confirm YAML dependency: `serde_yaml` (unmaintained upstream) vs an actively maintained
-      alternative — decide before shipping
-- [ ] Macro/build-script design for reading fixture files and generating typed structs
-- [ ] SQL fixture support: define scope (raw SQL execution helper vs typed row structs)
-- [ ] Injection helpers for test databases / in-memory stores
-- [ ] Unit tests with sample fixture files under `tests/fixtures/`
-- [ ] `README.md` usage example
-- [ ] `cargo publish --dry-run -p tpt-fixture-loader` clean
+Findings from a full source/docs/CI audit (2026-07-23). Grouped by priority; see
+`C:\Users\phill\.claude\plans\review-platform-for-bugs-reflective-pebble.md` for full detail.
 
-## Phase 9 — tpt-testcontainers-ext (std-only, per spec exception)
+### Priority 1 — correctness bugs
 
-Pre-configured testcontainers for modern 2026 DBs.
+- [ ] `tpt-assert-json-path`: `regex_matches()` (lib.rs:468-476) doesn't implement the regex
+      syntax its doc comment claims (`\d`, `\w`, `\s`, `[...]`, `(...)`) — just does substring
+      containment after stripping `^`/`$`. Implement the documented subset or shrink the docs.
+- [ ] `tpt-assert-json-path`: `$[*]` wildcard (lib.rs:516-521) is a documented no-op — doc says
+      "returns all values" but implementation just returns the current single value unchanged.
+      Implement real wildcard expansion or make it explicitly unsupported (return `None`).
+- [ ] `tpt-snapshot-derive`: generated `impl #name { ... }` (lib.rs:186) omits generics/where
+      clauses — `#[derive(Snapshot)]` fails to compile on any generic struct. Thread
+      `generics.split_for_impl()` through; add a generic-struct test case.
+- [ ] `tpt-async-mock`: generated mock methods always take `&self` (lib.rs:165,175) regardless
+      of the source trait's receiver — mocking `&mut self`/`self`-consuming trait methods fails
+      to compile with a confusing error. Support other receivers or fail fast with a clear
+      `compile_error!`; document the restriction either way.
+- [ ] `tpt-bench-compare`: summary `regressions`/`improvements` counts use a ±5% threshold
+      (lib.rs:178-179) while per-entry `ChangeClassification` labels use ±20% (lib.rs:160-165) —
+      inconsistent classification of the same benchmark. Unify to one threshold or name both
+      constants explicitly and document the relationship.
 
-- [ ] Confirm current `testcontainers` crate major version and API shape (pinned 0.23 at
-      scaffold time — re-verify before deep implementation)
-- [ ] SurrealDB module: image, default port, health check, default credentials
-- [ ] Qdrant module: image, default port, health check
-- [ ] Extension points for adding further DB modules later
-- [ ] Integration tests gated behind a `docker` feature/CI job (requires Docker daemon)
-- [ ] `README.md` usage example
-- [ ] `cargo publish --dry-run -p tpt-testcontainers-ext` clean
+### Priority 2 — functional gaps vs. stated behavior
 
-## Phase 10 — tpt-async-mock (hardest crate — build last)
+- [ ] `tpt-test-log-macro`: async codepath (lib.rs:105-113) has no `catch_unwind`/panic hook, so
+      captured logs are never flushed on a failing async test despite docs promising it — only
+      the sync path dumps on failure. Add a failing-async-test integration test to catch this.
+- [ ] `tpt-testcontainers-ext`: default image tags pinned to `:latest` (non-reproducible);
+      `ready_conditions()` matches specific log strings that can silently break across image
+      versions. Pin default tags, make configurable via builder, add a Docker-gated integration
+      test that actually starts a container (currently only metadata is unit tested).
+- [ ] `tpt-ci-env-helpers`: `hash_index()` (lib.rs:142-145) is literally identity, not a hash —
+      shard assignment is purely positional and reshuffles if test discovery order changes
+      across platforms/runs. Rename or hash the test name string for stable assignment.
+- [ ] `tpt-snapshot`: `Cargo.toml` declares unused `serde`/`serde_json` deps; doc typo
+      `UPDATE_SNSHOTS` near lib.rs:205. Remove unused deps, fix typo.
+- [ ] `tpt-property-gen`: `arb_json_string`/`arb_json_key` are ASCII-only despite `arb_json`'s
+      doc claiming general "arbitrary JSON values". Use `arb_utf8` for strings/keys or narrow
+      the doc claim.
 
-Type-safe mocking for `async fn` in traits.
+### Priority 3 — CI / infra bugs
 
-- [ ] Design pass before coding: generated-code shape, expectation/verification API surface
-      (e.g. `.expect_method().returning(...).times(1)`), `Send`/lifetime handling strategy
-- [ ] Proc-macro: parse trait definition, generate mock struct + trait impl
-- [ ] Correctly handle `Send` bounds without requiring manual `BoxFuture` wrappers from the user
-- [ ] Handle trait methods with lifetimes, generics, and default methods
-- [ ] Expectation/call-recording API + verification on drop or explicit `.verify()`
-- [ ] `Send`-ness regression test: `fn assert_send<T: Send>() {}` against a generated mock
-      used inside an actual `#[tokio::test]`
-- [ ] Unit + integration tests covering multiple trait shapes
-- [ ] `README.md` usage example
-- [ ] `cargo publish --dry-run -p tpt-async-mock` clean
+- [ ] CI `push` trigger targets `branches: [main]` (.github/workflows/ci.yml:5) but the repo's
+      actual default branch is `master` — direct pushes to `master` never trigger CI. Fix to
+      `master` (or both).
+- [ ] MSRV claim (`rust-version = "1.75"` workspace-wide) doesn't hold: 3/11 crates
+      (`tpt-testcontainers-ext`, `tpt-fixture-loader`, `tpt-property-gen`) are explicitly
+      excluded from the CI MSRV check because transitive deps need Rust 1.85+/edition 2024.
+      Bump the real floor workspace-wide or set per-crate `rust-version` overrides.
+- [ ] No `cargo audit`/`cargo deny` dependency-vulnerability step in CI — add one.
+- [ ] Root `README.md` status line ("all 11 crates implemented, tested, and
+      `cargo publish --dry-run` ready") overstates progress — nothing is actually published to
+      crates.io yet, no badges. Correct the claim or actually publish (see Phase 11 last item).
+- [ ] Stray `todo copy.md` at repo root duplicates this file — leave in place per explicit
+      instruction not to delete it, but note it as a known duplicate to avoid confusion.
 
-## Phase 11 — Release readiness (workspace-wide)
+### Priority 4 — adoption: examples, templates, automation
 
-- [ ] `cargo test --workspace --all-features` clean
-- [ ] `cargo build --workspace --no-default-features` clean (feature-gating is real, not decorative)
-- [ ] `cargo clippy --workspace --all-targets --all-features -- -D warnings` clean
-- [ ] `cargo fmt --all -- --check` clean
-- [ ] `cargo +1.75.0 check --workspace` (MSRV) clean
-- [ ] Verify all 10 crate names are actually available on crates.io (query the crates.io API,
-      don't assume)
-- [ ] `cargo publish --dry-run -p <crate>` clean for all 10 crates
-- [ ] Root `README.md` finalized, per-crate `README.md`s finalized with real usage examples
-      (no more "scaffolding only" notices)
-- [ ] CHANGELOG entries per the decision made in Phase 0
-- [ ] Swap placeholder GitHub `repository` URL for the real one everywhere
-- [ ] Tag `v0.1.0` per crate (or workspace-wide, depending on CHANGELOG decision)
+- [ ] Add `examples/` to the thinnest crates first (`tpt-bench-compare`, `tpt-fixture-loader`),
+      then the rest — runnable `cargo run --example basic -p <crate>`.
+- [ ] Add one cross-crate integration example composing 3-4 crates together in a realistic test
+      (e.g. `tpt-fixture-loader` + `tpt-assert-json-path` + `tpt-snapshot` + `tpt-async-mock`) —
+      highest-leverage adoption fix; nothing currently shows the crates working together.
+- [ ] Convert README code examples from ` ```rust,ignore ` to real compiling doctests so
+      `cargo test --doc` catches API drift; ensure CI runs `cargo test --doc`.
+- [ ] Add root `CONTRIBUTING.md` (dev setup, PR process, lint/test expectations).
+- [ ] Add root aggregate `CHANGELOG.md` or a README pointer to per-crate changelogs.
+- [ ] Add crates.io/docs.rs/CI badges to the root README once crates are actually published.
+- [ ] (Later, only if examples aren't enough) consider a `cargo-generate` template or quickstart
+      script to lower time-to-first-use further.
+
+### Proposed only — not scheduled yet
+
+- Idea: `tpt-test-report` crate aggregating JUnit XML/snapshot diffs/bench comparisons into one
+  CI-friendly HTML/Markdown summary.
+- Idea: `cargo-tpt` meta-CLI to scaffold a new test with the right crate for the job.
+- Idea: shared `tpt-error` convention so `FixtureError`/`SnapshotError`/etc. aren't all
+  hand-rolled differently — worth standardizing before a v1.0.

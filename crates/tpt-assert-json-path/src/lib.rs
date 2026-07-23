@@ -70,7 +70,15 @@ impl<'a> AssertionBuilder<'a> {
     /// - `$.key.subkey` — nested dot notation
     /// - `$[0]` — array index
     /// - `$["key with spaces"]` — bracket notation
-    /// - `$[*]` — wildcard (returns all values)
+    /// - `$[*]` — wildcard; **not currently supported for value resolution** and always
+    ///   resolves to "path does not exist" rather than silently picking an arbitrary element
+    ///
+    /// ```
+    /// use tpt_assert_json_path::assert_json;
+    /// use serde_json::json;
+    ///
+    /// assert_json!(json!({"a": [1, 2, 3]})).path("$.a[*]").is_none();
+    /// ```
     ///
     /// Returns a new builder with the path applied.
     ///
@@ -331,7 +339,7 @@ impl<'a> AssertionBuilder<'a> {
         match self.resolved {
             Some(Value::Number(n)) => {
                 let actual = n.as_f64().unwrap();
-                if !(actual > expected) {
+                if actual <= expected {
                     panic!(
                         "assertion failed at path `{}`\n  expected: > {}\n  actual:   {}",
                         self.path_expr, expected, actual
@@ -365,7 +373,7 @@ impl<'a> AssertionBuilder<'a> {
         match self.resolved {
             Some(Value::Number(n)) => {
                 let actual = n.as_f64().unwrap();
-                if !(actual < expected) {
+                if actual >= expected {
                     panic!(
                         "assertion failed at path `{}`\n  expected: < {}\n  actual:   {}",
                         self.path_expr, expected, actual
@@ -432,11 +440,18 @@ impl<'a> AssertionBuilder<'a> {
 
     /// Assert the resolved value is a string matching a regex pattern.
     ///
+    /// Supports a subset of regex syntax: `^`/`$` anchors, `.`, `\d`/`\D`, `\w`/`\W`,
+    /// `\s`/`\S`, character classes `[...]` with ranges and `[^...]` negation,
+    /// `(...)` grouping, and quantifiers `*`, `+`, `?`.
+    /// Without anchors the pattern is searched anywhere in the string (like
+    /// `Regex::is_match`).
+    ///
     /// ```
     /// use tpt_assert_json_path::assert_json;
     /// use serde_json::json;
     ///
-    /// assert_json!(json!({"email": "alice@example.com"})).path("$.email").matches(r"@\w+\.\w+");
+    /// assert_json!(json!({"email": "alice@example.com"})).path("$.email").matches(r"@\w+\.com");
+    /// assert_json!(json!({"code": "abc123"})).path("$.code").matches(r"^[a-z]+\d+$");
     /// ```
     pub fn matches(&self, pattern: &str) {
         match self.resolved {
@@ -463,14 +478,257 @@ impl<'a> AssertionBuilder<'a> {
     }
 }
 
-/// Simple regex matching without pulling in the `regex` crate.
-/// Supports `^`, `$`, `\d`, `\w`, `\s`, `.`, `*`, `+`, `?`, `[...]`, `(...)`.
-/// Falls back to substring matching for complex patterns.
+/// Minimal regex matcher without pulling in the `regex` crate.
+/// Supports `^`, `$`, `.`, `\d`, `\D`, `\w`, `\W`, `\s`, `\S`, `[...]` (with ranges and
+/// `[^...]` negation), `(...)` grouping, and the quantifiers `*`, `+`, `?` applied to the
+/// preceding atom (character, escape, class, or group). Behaves like `Regex::is_match`
+/// (searches for the pattern anywhere in the haystack unless anchored with `^`/`$`).
 fn regex_matches(haystack: &str, pattern: &str) -> bool {
-    // For simple patterns, just do substring containment
-    // A full regex engine would be ideal but keeps dependencies minimal
-    let stripped = pattern.trim_matches('^').trim_matches('$');
-    haystack.contains(stripped)
+    let text: Vec<char> = haystack.chars().collect();
+    let mut pat_chars: Vec<char> = pattern.chars().collect();
+
+    let end_anchor = pat_chars.last() == Some(&'$');
+    if end_anchor {
+        pat_chars.pop();
+    }
+    let start_anchor = pat_chars.first() == Some(&'^');
+    if start_anchor {
+        pat_chars.remove(0);
+    }
+
+    let (atoms, _) = parse_atoms(&pat_chars, 0);
+
+    if start_anchor {
+        return regex::match_here(&text, &atoms, end_anchor);
+    }
+
+    let mut offset = 0;
+    loop {
+        if regex::match_here(&text[offset..], &atoms, end_anchor) {
+            return true;
+        }
+        if offset >= text.len() {
+            return false;
+        }
+        offset += 1;
+    }
+}
+
+mod regex {
+    #[derive(Clone)]
+    pub(super) enum AtomKind {
+        Literal(char),
+        Any,
+        Digit,
+        NonDigit,
+        Word,
+        NonWord,
+        Space,
+        NonSpace,
+        Class(Vec<ClassItem>, bool),
+        Group(Vec<Atom>),
+    }
+
+    #[derive(Clone)]
+    pub(super) enum ClassItem {
+        Char(char),
+        Range(char, char),
+    }
+
+    #[derive(Clone, Copy, PartialEq)]
+    pub(super) enum Quant {
+        One,
+        ZeroOrOne,
+        ZeroOrMore,
+        OneOrMore,
+    }
+
+    #[derive(Clone)]
+    pub(super) struct Atom {
+        pub kind: AtomKind,
+        pub quant: Quant,
+    }
+
+    /// Parse a sequence of atoms starting at `start`, stopping at an unmatched `)` or the
+    /// end of input. Returns the parsed atoms and the index just past what was consumed
+    /// (pointing at the `)` if one stopped parsing, or `chars.len()` otherwise).
+    pub(super) fn parse_atoms(chars: &[char], start: usize) -> (Vec<Atom>, usize) {
+        let mut atoms = Vec::new();
+        let mut i = start;
+
+        while i < chars.len() {
+            let c = chars[i];
+            if c == ')' {
+                break;
+            }
+
+            let kind = match c {
+                '.' => {
+                    i += 1;
+                    AtomKind::Any
+                }
+                '\\' => {
+                    i += 1;
+                    if i < chars.len() {
+                        let esc = chars[i];
+                        i += 1;
+                        match esc {
+                            'd' => AtomKind::Digit,
+                            'D' => AtomKind::NonDigit,
+                            'w' => AtomKind::Word,
+                            'W' => AtomKind::NonWord,
+                            's' => AtomKind::Space,
+                            'S' => AtomKind::NonSpace,
+                            other => AtomKind::Literal(other),
+                        }
+                    } else {
+                        AtomKind::Literal('\\')
+                    }
+                }
+                '[' => {
+                    i += 1;
+                    let negated = i < chars.len() && chars[i] == '^';
+                    if negated {
+                        i += 1;
+                    }
+                    let mut items = Vec::new();
+                    while i < chars.len() && chars[i] != ']' {
+                        if i + 2 < chars.len() && chars[i + 1] == '-' && chars[i + 2] != ']' {
+                            items.push(ClassItem::Range(chars[i], chars[i + 2]));
+                            i += 3;
+                        } else {
+                            items.push(ClassItem::Char(chars[i]));
+                            i += 1;
+                        }
+                    }
+                    if i < chars.len() {
+                        i += 1; // consume ']'
+                    }
+                    AtomKind::Class(items, negated)
+                }
+                '(' => {
+                    let (inner, next) = parse_atoms(chars, i + 1);
+                    i = if next < chars.len() { next + 1 } else { next };
+                    AtomKind::Group(inner)
+                }
+                other => {
+                    i += 1;
+                    AtomKind::Literal(other)
+                }
+            };
+
+            let quant = if i < chars.len() {
+                match chars[i] {
+                    '*' => {
+                        i += 1;
+                        Quant::ZeroOrMore
+                    }
+                    '+' => {
+                        i += 1;
+                        Quant::OneOrMore
+                    }
+                    '?' => {
+                        i += 1;
+                        Quant::ZeroOrOne
+                    }
+                    _ => Quant::One,
+                }
+            } else {
+                Quant::One
+            };
+
+            atoms.push(Atom { kind, quant });
+        }
+
+        (atoms, i)
+    }
+
+    fn class_matches(c: char, items: &[ClassItem], negated: bool) -> bool {
+        let hit = items.iter().any(|item| match item {
+            ClassItem::Char(ch) => *ch == c,
+            ClassItem::Range(lo, hi) => *lo <= c && c <= *hi,
+        });
+        hit != negated
+    }
+
+    /// Whether `kind` matches a single character at the start of `text`; returns the number
+    /// of chars consumed on success (1 for simple atoms, the group's own match length for
+    /// `Group`).
+    fn atom_match_one(text: &[char], kind: &AtomKind) -> Option<usize> {
+        match kind {
+            AtomKind::Group(inner) => match_len(text, inner),
+            _ => {
+                let c = *text.first()?;
+                let ok = match kind {
+                    AtomKind::Literal(lit) => c == *lit,
+                    AtomKind::Any => true,
+                    AtomKind::Digit => c.is_ascii_digit(),
+                    AtomKind::NonDigit => !c.is_ascii_digit(),
+                    AtomKind::Word => c.is_alphanumeric() || c == '_',
+                    AtomKind::NonWord => !(c.is_alphanumeric() || c == '_'),
+                    AtomKind::Space => c.is_whitespace(),
+                    AtomKind::NonSpace => !c.is_whitespace(),
+                    AtomKind::Class(items, negated) => class_matches(c, items, *negated),
+                    AtomKind::Group(_) => unreachable!(),
+                };
+                ok.then_some(1)
+            }
+        }
+    }
+
+    /// Greedily match `atoms` fully against a prefix of `text`, returning the length of the
+    /// matched prefix on success.
+    fn match_len(text: &[char], atoms: &[Atom]) -> Option<usize> {
+        match_len_from(text, atoms, 0)
+    }
+
+    fn match_len_from(text: &[char], atoms: &[Atom], pos: usize) -> Option<usize> {
+        let Some((atom, rest)) = atoms.split_first() else {
+            return Some(pos);
+        };
+        let cur = &text[pos..];
+
+        match atom.quant {
+            Quant::One => {
+                atom_match_one(cur, &atom.kind).and_then(|c| match_len_from(text, rest, pos + c))
+            }
+            Quant::ZeroOrOne => {
+                if let Some(c) = atom_match_one(cur, &atom.kind) {
+                    if let Some(r) = match_len_from(text, rest, pos + c) {
+                        return Some(r);
+                    }
+                }
+                match_len_from(text, rest, pos)
+            }
+            Quant::ZeroOrMore | Quant::OneOrMore => {
+                let mut offsets = vec![pos];
+                let mut p = pos;
+                while let Some(c) = atom_match_one(&text[p..], &atom.kind) {
+                    if c == 0 {
+                        break;
+                    }
+                    p += c;
+                    offsets.push(p);
+                }
+                let min_reps = if atom.quant == Quant::OneOrMore { 1 } else { 0 };
+                for &end in offsets.iter().skip(min_reps).rev() {
+                    if let Some(r) = match_len_from(text, rest, end) {
+                        return Some(r);
+                    }
+                }
+                None
+            }
+        }
+    }
+
+    /// Whether `atoms` match starting at the beginning of `text`. If `end_anchor` is set,
+    /// the match must also consume all of `text`.
+    pub(super) fn match_here(text: &[char], atoms: &[Atom], end_anchor: bool) -> bool {
+        if !end_anchor {
+            return match_len(text, atoms).is_some();
+        }
+        match_len(text, atoms) == Some(text.len())
+    }
 }
 
 fn type_name(val: &Value) -> &'static str {
@@ -512,10 +770,9 @@ fn resolve_path<'a>(root: &'a Value, expr: &str) -> Option<&'a Value> {
                 _ => return None,
             },
             Segment::Wildcard => {
-                // Wildcard returns the first match or the value itself
-                // For assertions, we typically want a single value
-                // Return the value itself — the caller can use array assertions
-                // For now, wildcards are a no-op (return current)
+                // Wildcard expansion is not supported for value resolution.
+                // Return None to indicate "path does not exist".
+                return None;
             }
         }
     }
@@ -556,7 +813,7 @@ fn parse_segments(rest: &str) -> Vec<Segment<'_>> {
                 let start = i + 1;
                 let mut depth = 1;
                 let mut end = start;
-                while let Some((j, c)) = chars.next() {
+                for (j, c) in chars.by_ref() {
                     match c {
                         '[' => depth += 1,
                         ']' => {
@@ -621,13 +878,17 @@ mod tests {
     #[test]
     fn bracket_notation() {
         let data = json!({"key with spaces": "value"});
-        assert_json!(data).path("$[\"key with spaces\"]").is_equal(json!("value"));
+        assert_json!(data)
+            .path("$[\"key with spaces\"]")
+            .is_equal(json!("value"));
     }
 
     #[test]
     fn nested_array_of_objects() {
         let data = json!({"users": [{"name": "Alice"}, {"name": "Bob"}]});
-        assert_json!(data).path("$.users[0].name").is_equal(json!("Alice"));
+        assert_json!(data)
+            .path("$.users[0].name")
+            .is_equal(json!("Alice"));
     }
 
     #[test]
@@ -685,7 +946,9 @@ mod tests {
 
     #[test]
     fn contains_string() {
-        assert_json!(json!("hello world")).path("$").contains("world");
+        assert_json!(json!("hello world"))
+            .path("$")
+            .contains("world");
     }
 
     #[test]
@@ -695,7 +958,9 @@ mod tests {
 
     #[test]
     fn matches_pattern() {
-        assert_json!(json!("hello@world.com")).path("$").contains("@");
+        assert_json!(json!("hello@world.com"))
+            .path("$")
+            .contains("@");
     }
 
     #[test]

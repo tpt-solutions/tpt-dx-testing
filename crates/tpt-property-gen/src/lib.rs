@@ -69,11 +69,23 @@ pub fn arb_bounded_int(min: i64, max: i64) -> impl Strategy<Value = i64> {
         Just(min),
         Just(max),
         // min + 1 (if different from min)
-        if range > 0 { Just(min + 1).boxed() } else { Just(min).boxed() },
+        if range > 0 {
+            Just(min + 1).boxed()
+        } else {
+            Just(min).boxed()
+        },
         // max - 1 (if different from max)
-        if range > 1 { Just(max - 1).boxed() } else { Just(max).boxed() },
+        if range > 1 {
+            Just(max - 1).boxed()
+        } else {
+            Just(max).boxed()
+        },
         // 0 if in range
-        if min <= 0 && 0 <= max { Just(0).boxed() } else { Just(min).boxed() },
+        if min <= 0 && 0 <= max {
+            Just(0).boxed()
+        } else {
+            Just(min).boxed()
+        },
         // Uniform random in range
         (min..=max).boxed(),
     ]
@@ -113,24 +125,22 @@ pub fn arb_json(max_depth: u32) -> impl Strategy<Value = Value> {
         // String
         arb_json_string().prop_map(Value::String),
         // Array (recursive)
-        prop::collection::vec(arb_json(max_depth - 1), 0..5)
-            .prop_map(Value::Array),
+        prop::collection::vec(arb_json(max_depth - 1), 0..5).prop_map(Value::Array),
         // Object (recursive)
-        prop::collection::hash_map(arb_json_key(), arb_json(max_depth - 1), 0..5)
-            .prop_map(|m| {
-                let map: serde_json::Map<String, Value> = m.into_iter().collect();
-                Value::Object(map)
-            }),
+        prop::collection::hash_map(arb_json_key(), arb_json(max_depth - 1), 0..5).prop_map(|m| {
+            let map: serde_json::Map<String, Value> = m.into_iter().collect();
+            Value::Object(map)
+        }),
     ]
     .boxed()
 }
 
 fn arb_json_string() -> impl Strategy<Value = String> {
-    "[a-zA-Z0-9 ]{0,20}"
+    arb_utf8()
 }
 
 fn arb_json_key() -> impl Strategy<Value = String> {
-    "[a-z]{1,10}"
+    arb_utf8()
 }
 
 #[cfg(test)]

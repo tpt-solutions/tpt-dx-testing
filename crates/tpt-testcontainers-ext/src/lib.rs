@@ -18,18 +18,18 @@
 //! }
 //! ```
 
+use std::borrow::Cow;
 use testcontainers::core::{ContainerPort, WaitFor};
 use testcontainers::Image;
-use std::borrow::Cow;
 
 const SURREALDB_IMAGE: &str = "surrealdb/surrealdb";
-const SURREALDB_TAG: &str = "latest";
+const SURREALDB_TAG: &str = "v2.3";
 const SURREALDB_PORT: u16 = 8000;
 
-/// Pre-configured SurrealDB testcontainer.
-///
-/// Uses the `surrealdb/surrealdb:latest` image with default credentials
-/// (root/root) and port 8000.
+    /// Pre-configured SurrealDB testcontainer.
+    ///
+    /// Uses the `surrealdb/surrealdb:v2.3` image with default credentials
+    /// (root/root) and port 8000. Override with [`SurrealDb::with_tag`].
 #[derive(Debug, Clone)]
 pub struct SurrealDb {
     tag: String,
@@ -100,12 +100,13 @@ impl Image for SurrealDb {
 }
 
 const QDRANT_IMAGE: &str = "qdrant/qdrant";
-const QDRANT_TAG: &str = "latest";
+const QDRANT_TAG: &str = "v1.13.4";
 const QDRANT_PORT: u16 = 6333;
 
-/// Pre-configured Qdrant testcontainer.
-///
-/// Uses the `qdrant/qdrant:latest` image with default port 6333.
+    /// Pre-configured Qdrant testcontainer.
+    ///
+    /// Uses the `qdrant/qdrant:v1.13.4` image with default port 6333.
+    /// Override with [`Qdrant::with_tag`].
 #[derive(Debug, Clone)]
 pub struct Qdrant {
     tag: String,
@@ -122,9 +123,7 @@ impl Default for Qdrant {
 impl Qdrant {
     /// Set a custom image tag.
     pub fn with_tag(tag: impl Into<String>) -> Self {
-        Self {
-            tag: tag.into(),
-        }
+        Self { tag: tag.into() }
     }
 
     /// Get the default port (6333).
@@ -159,7 +158,7 @@ mod tests {
     fn surrealdb_defaults() {
         let db = SurrealDb::default();
         assert_eq!(db.name(), "surrealdb/surrealdb");
-        assert_eq!(db.tag(), "latest");
+        assert_eq!(db.tag(), "v2.3");
         assert_eq!(SurrealDb::default_port(), 8000);
         assert_eq!(db.credentials(), ("root", "root"));
     }
@@ -180,7 +179,7 @@ mod tests {
     fn qdrant_defaults() {
         let q = Qdrant::default();
         assert_eq!(q.name(), "qdrant/qdrant");
-        assert_eq!(q.tag(), "latest");
+        assert_eq!(q.tag(), "v1.13.4");
         assert_eq!(Qdrant::default_port(), 6333);
     }
 

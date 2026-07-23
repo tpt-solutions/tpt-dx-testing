@@ -157,10 +157,7 @@ impl TempEnvBatch {
     pub fn set_multiple(
         pairs: impl IntoIterator<Item = (impl Into<String>, impl Into<String>)>,
     ) -> Self {
-        let entries = pairs
-            .into_iter()
-            .map(|(k, v)| TempEnv::set(k, v))
-            .collect();
+        let entries = pairs.into_iter().map(|(k, v)| TempEnv::set(k, v)).collect();
         Self { entries }
     }
 }
@@ -233,8 +230,10 @@ mod tests {
         std::env::set_var("TPT_TEST_BATCH_A", "orig_a");
         std::env::set_var("TPT_TEST_BATCH_B", "orig_b");
         {
-            let _batch =
-                TempEnvBatch::set_multiple([("TPT_TEST_BATCH_A", "new_a"), ("TPT_TEST_BATCH_B", "new_b")]);
+            let _batch = TempEnvBatch::set_multiple([
+                ("TPT_TEST_BATCH_A", "new_a"),
+                ("TPT_TEST_BATCH_B", "new_b"),
+            ]);
             assert_eq!(std::env::var("TPT_TEST_BATCH_A").unwrap(), "new_a");
             assert_eq!(std::env::var("TPT_TEST_BATCH_B").unwrap(), "new_b");
         }
@@ -256,7 +255,7 @@ mod tests {
                 thread::spawn(move || {
                     barrier.wait();
                     for _ in 0..100 {
-                        let _guard = TempEnv::set("TPT_TEST_CONCURRENT", &format!("thread-{i}"));
+                        let _guard = TempEnv::set("TPT_TEST_CONCURRENT", format!("thread-{i}"));
                         // Exercise the set/drop path without asserting env var state
                     }
                 })
