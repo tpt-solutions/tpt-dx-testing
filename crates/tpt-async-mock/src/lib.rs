@@ -57,7 +57,11 @@ pub fn automock(_attrs: TokenStream, item: TokenStream) -> TokenStream {
             let method_name_str = method_name.to_string();
 
             // Check receiver — only &self is supported
-            let receiver = method.sig.inputs.iter().find(|arg| matches!(arg, FnArg::Receiver(_)));
+            let receiver = method
+                .sig
+                .inputs
+                .iter()
+                .find(|arg| matches!(arg, FnArg::Receiver(_)));
             match receiver {
                 Some(FnArg::Receiver(recv)) => {
                     if recv.reference.is_none() || recv.mutability.is_some() {

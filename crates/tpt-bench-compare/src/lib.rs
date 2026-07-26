@@ -181,8 +181,14 @@ pub fn compare(
         }
     }
 
-    let regressions = diffs.iter().filter(|d| d.change_pct > REGRESSION_THRESHOLD).count();
-    let improvements = diffs.iter().filter(|d| d.change_pct < IMPROVEMENT_THRESHOLD).count();
+    let regressions = diffs
+        .iter()
+        .filter(|d| d.change_pct > REGRESSION_THRESHOLD)
+        .count();
+    let improvements = diffs
+        .iter()
+        .filter(|d| d.change_pct < IMPROVEMENT_THRESHOLD)
+        .count();
     let unchanged = diffs.len() - regressions - improvements;
 
     ComparisonResult {

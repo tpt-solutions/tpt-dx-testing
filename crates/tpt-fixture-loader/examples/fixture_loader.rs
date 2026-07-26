@@ -20,17 +20,19 @@ fn main() {
     .unwrap();
 
     let user: User = load_json_file(&json_path).unwrap();
-    println!("Loaded user from JSON: {:?}", user);
+    println!(
+        "Loaded user from JSON: id={}, name={}, email={}",
+        user.id, user.name, user.email
+    );
 
     let yaml_path = dir.join("user.yaml");
-    std::fs::write(
-        &yaml_path,
-        "id: 2\nname: Bob\nemail: bob@example.com",
-    )
-    .unwrap();
+    std::fs::write(&yaml_path, "id: 2\nname: Bob\nemail: bob@example.com").unwrap();
 
     let user: User = load_yaml_file(&yaml_path).unwrap();
-    println!("Loaded user from YAML: {:?}", user);
+    println!(
+        "Loaded user from YAML: id={}, name={}, email={}",
+        user.id, user.name, user.email
+    );
 
     std::fs::remove_dir_all(&dir).ok();
 }

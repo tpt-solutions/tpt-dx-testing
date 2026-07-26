@@ -26,10 +26,10 @@ const SURREALDB_IMAGE: &str = "surrealdb/surrealdb";
 const SURREALDB_TAG: &str = "v2.3";
 const SURREALDB_PORT: u16 = 8000;
 
-    /// Pre-configured SurrealDB testcontainer.
-    ///
-    /// Uses the `surrealdb/surrealdb:v2.3` image with default credentials
-    /// (root/root) and port 8000. Override with [`SurrealDb::with_tag`].
+/// Pre-configured SurrealDB testcontainer.
+///
+/// Uses the `surrealdb/surrealdb:v2.3` image with default credentials
+/// (root/root) and port 8000. Override with [`SurrealDb::with_tag`].
 #[derive(Debug, Clone)]
 pub struct SurrealDb {
     tag: String,
@@ -103,10 +103,10 @@ const QDRANT_IMAGE: &str = "qdrant/qdrant";
 const QDRANT_TAG: &str = "v1.13.4";
 const QDRANT_PORT: u16 = 6333;
 
-    /// Pre-configured Qdrant testcontainer.
-    ///
-    /// Uses the `qdrant/qdrant:v1.13.4` image with default port 6333.
-    /// Override with [`Qdrant::with_tag`].
+/// Pre-configured Qdrant testcontainer.
+///
+/// Uses the `qdrant/qdrant:v1.13.4` image with default port 6333.
+/// Override with [`Qdrant::with_tag`].
 #[derive(Debug, Clone)]
 pub struct Qdrant {
     tag: String,

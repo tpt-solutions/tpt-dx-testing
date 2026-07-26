@@ -144,53 +144,53 @@ Findings from a full source/docs/CI audit (2026-07-23). Grouped by priority; see
 
 ### Priority 1 — correctness bugs
 
-- [ ] `tpt-assert-json-path`: `regex_matches()` (lib.rs:468-476) doesn't implement the regex
+- [x] `tpt-assert-json-path`: `regex_matches()` (lib.rs:468-476) doesn't implement the regex
       syntax its doc comment claims (`\d`, `\w`, `\s`, `[...]`, `(...)`) — just does substring
       containment after stripping `^`/`$`. Implement the documented subset or shrink the docs.
-- [ ] `tpt-assert-json-path`: `$[*]` wildcard (lib.rs:516-521) is a documented no-op — doc says
+- [x] `tpt-assert-json-path`: `$[*]` wildcard (lib.rs:516-521) is a documented no-op — doc says
       "returns all values" but implementation just returns the current single value unchanged.
       Implement real wildcard expansion or make it explicitly unsupported (return `None`).
-- [ ] `tpt-snapshot-derive`: generated `impl #name { ... }` (lib.rs:186) omits generics/where
+- [x] `tpt-snapshot-derive`: generated `impl #name { ... }` (lib.rs:186) omits generics/where
       clauses — `#[derive(Snapshot)]` fails to compile on any generic struct. Thread
       `generics.split_for_impl()` through; add a generic-struct test case.
-- [ ] `tpt-async-mock`: generated mock methods always take `&self` (lib.rs:165,175) regardless
+- [x] `tpt-async-mock`: generated mock methods always take `&self` (lib.rs:165,175) regardless
       of the source trait's receiver — mocking `&mut self`/`self`-consuming trait methods fails
       to compile with a confusing error. Support other receivers or fail fast with a clear
       `compile_error!`; document the restriction either way.
-- [ ] `tpt-bench-compare`: summary `regressions`/`improvements` counts use a ±5% threshold
+- [x] `tpt-bench-compare`: summary `regressions`/`improvements` counts use a ±5% threshold
       (lib.rs:178-179) while per-entry `ChangeClassification` labels use ±20% (lib.rs:160-165) —
       inconsistent classification of the same benchmark. Unify to one threshold or name both
       constants explicitly and document the relationship.
 
 ### Priority 2 — functional gaps vs. stated behavior
 
-- [ ] `tpt-test-log-macro`: async codepath (lib.rs:105-113) has no `catch_unwind`/panic hook, so
+- [x] `tpt-test-log-macro`: async codepath (lib.rs:105-113) has no `catch_unwind`/panic hook, so
       captured logs are never flushed on a failing async test despite docs promising it — only
       the sync path dumps on failure. Add a failing-async-test integration test to catch this.
-- [ ] `tpt-testcontainers-ext`: default image tags pinned to `:latest` (non-reproducible);
+- [x] `tpt-testcontainers-ext`: default image tags pinned to `:latest` (non-reproducible);
       `ready_conditions()` matches specific log strings that can silently break across image
       versions. Pin default tags, make configurable via builder, add a Docker-gated integration
       test that actually starts a container (currently only metadata is unit tested).
-- [ ] `tpt-ci-env-helpers`: `hash_index()` (lib.rs:142-145) is literally identity, not a hash —
+- [x] `tpt-ci-env-helpers`: `hash_index()` (lib.rs:142-145) is literally identity, not a hash —
       shard assignment is purely positional and reshuffles if test discovery order changes
       across platforms/runs. Rename or hash the test name string for stable assignment.
-- [ ] `tpt-snapshot`: `Cargo.toml` declares unused `serde`/`serde_json` deps; doc typo
+- [x] `tpt-snapshot`: `Cargo.toml` declares unused `serde`/`serde_json` deps; doc typo
       `UPDATE_SNSHOTS` near lib.rs:205. Remove unused deps, fix typo.
-- [ ] `tpt-property-gen`: `arb_json_string`/`arb_json_key` are ASCII-only despite `arb_json`'s
+- [x] `tpt-property-gen`: `arb_json_string`/`arb_json_key` are ASCII-only despite `arb_json`'s
       doc claiming general "arbitrary JSON values". Use `arb_utf8` for strings/keys or narrow
       the doc claim.
 
 ### Priority 3 — CI / infra bugs
 
-- [ ] CI `push` trigger targets `branches: [main]` (.github/workflows/ci.yml:5) but the repo's
+- [x] CI `push` trigger targets `branches: [main]` (.github/workflows/ci.yml:5) but the repo's
       actual default branch is `master` — direct pushes to `master` never trigger CI. Fix to
       `master` (or both).
-- [ ] MSRV claim (`rust-version = "1.75"` workspace-wide) doesn't hold: 3/11 crates
+- [x] MSRV claim (`rust-version = "1.75"` workspace-wide) doesn't hold: 3/11 crates
       (`tpt-testcontainers-ext`, `tpt-fixture-loader`, `tpt-property-gen`) are explicitly
       excluded from the CI MSRV check because transitive deps need Rust 1.85+/edition 2024.
       Bump the real floor workspace-wide or set per-crate `rust-version` overrides.
-- [ ] No `cargo audit`/`cargo deny` dependency-vulnerability step in CI — add one.
-- [ ] Root `README.md` status line ("all 11 crates implemented, tested, and
+- [x] No `cargo audit`/`cargo deny` dependency-vulnerability step in CI — add one.
+- [x] Root `README.md` status line ("all 11 crates implemented, tested, and
       `cargo publish --dry-run` ready") overstates progress — nothing is actually published to
       crates.io yet, no badges. Correct the claim or actually publish (see Phase 11 last item).
 - [ ] Stray `todo copy.md` at repo root duplicates this file — leave in place per explicit
@@ -198,16 +198,16 @@ Findings from a full source/docs/CI audit (2026-07-23). Grouped by priority; see
 
 ### Priority 4 — adoption: examples, templates, automation
 
-- [ ] Add `examples/` to the thinnest crates first (`tpt-bench-compare`, `tpt-fixture-loader`),
+- [x] Add `examples/` to the thinnest crates first (`tpt-bench-compare`, `tpt-fixture-loader`),
       then the rest — runnable `cargo run --example basic -p <crate>`.
-- [ ] Add one cross-crate integration example composing 3-4 crates together in a realistic test
+- [x] Add one cross-crate integration example composing 3-4 crates together in a realistic test
       (e.g. `tpt-fixture-loader` + `tpt-assert-json-path` + `tpt-snapshot` + `tpt-async-mock`) —
       highest-leverage adoption fix; nothing currently shows the crates working together.
-- [ ] Convert README code examples from ` ```rust,ignore ` to real compiling doctests so
+- [x] Convert README code examples from ` ```rust,ignore ` to real compiling doctests so
       `cargo test --doc` catches API drift; ensure CI runs `cargo test --doc`.
-- [ ] Add root `CONTRIBUTING.md` (dev setup, PR process, lint/test expectations).
-- [ ] Add root aggregate `CHANGELOG.md` or a README pointer to per-crate changelogs.
-- [ ] Add crates.io/docs.rs/CI badges to the root README once crates are actually published.
+- [x] Add root `CONTRIBUTING.md` (dev setup, PR process, lint/test expectations).
+- [x] Add root aggregate `CHANGELOG.md` or a README pointer to per-crate changelogs.
+- [x] Add crates.io/docs.rs/CI badges to the root README once crates are actually published.
 - [ ] (Later, only if examples aren't enough) consider a `cargo-generate` template or quickstart
       script to lower time-to-first-use further.
 

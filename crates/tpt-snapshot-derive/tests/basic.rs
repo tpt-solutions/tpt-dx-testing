@@ -38,7 +38,7 @@ struct Point(i32, i32);
 struct UnitStruct;
 
 #[derive(Snapshot)]
-struct Generic<T> {
+struct Generic<T: std::fmt::Debug> {
     id: u64,
     value: T,
 }

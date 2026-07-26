@@ -496,7 +496,7 @@ fn regex_matches(haystack: &str, pattern: &str) -> bool {
         pat_chars.remove(0);
     }
 
-    let (atoms, _) = parse_atoms(&pat_chars, 0);
+    let (atoms, _) = regex::parse_atoms(&pat_chars, 0);
 
     if start_anchor {
         return regex::match_here(&text, &atoms, end_anchor);
